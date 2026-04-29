@@ -1,8 +1,5 @@
 BACKEND_DIR  := backend
 FRONTEND_DIR := frontend
-TEMP_DIR     := temp
-FRONTEND_PID := $(TEMP_DIR)/frontend.pid
-FRONTEND_LOG := $(TEMP_DIR)/frontend.log
 
 DC := docker compose
 
@@ -31,29 +28,15 @@ stop-backend:
 restart-backend:
 	cd $(BACKEND_DIR) && $(DC) restart
 
-# ---------- frontend (Next.js dev server, backgrounded with PID file) ----------
+# ---------- frontend (Next.js dev server via docker compose) ----------
 setup-frontend:
-	cd $(FRONTEND_DIR) && npm install
+	cd $(FRONTEND_DIR) && $(DC) build
 
-start-frontend: | $(TEMP_DIR)
-	@if [ -f $(FRONTEND_PID) ] && kill -0 $$(cat $(FRONTEND_PID)) 2>/dev/null; then \
-		echo "Frontend already running (pid=$$(cat $(FRONTEND_PID)))"; \
-	else \
-		echo "Starting frontend on http://localhost:3000 (logs: $(FRONTEND_LOG))"; \
-		cd $(FRONTEND_DIR) && nohup npm run dev > ../$(FRONTEND_LOG) 2>&1 & echo $$! > $(FRONTEND_PID); \
-	fi
+start-frontend:
+	cd $(FRONTEND_DIR) && $(DC) up -d
 
 stop-frontend:
-	@if [ -f $(FRONTEND_PID) ]; then \
-		pid=$$(cat $(FRONTEND_PID)); \
-		echo "Stopping frontend (pid=$$pid)"; \
-		pkill -P $$pid 2>/dev/null || true; \
-		kill $$pid 2>/dev/null || true; \
-		rm -f $(FRONTEND_PID); \
-	fi
-	@fuser -k 3000/tcp 2>/dev/null || true
+	cd $(FRONTEND_DIR) && $(DC) down
 
-restart-frontend: stop-frontend start-frontend
-
-$(TEMP_DIR):
-	@mkdir -p $(TEMP_DIR)
+restart-frontend:
+	cd $(FRONTEND_DIR) && $(DC) restart
