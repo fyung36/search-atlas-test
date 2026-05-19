@@ -9,7 +9,17 @@ class PageLinkSerializer(serializers.ModelSerializer):
         fields = ['id', 'to_url', 'anchor_text', 'link_type', 'position']
 
 
-class DomainListSerializer(serializers.ModelSerializer):
+# Live page count from the annotated queryset; falls back to the denormalized
+# column for cases where the serializer is used outside the viewset.
+class _LivePageCountMixin(serializers.ModelSerializer):
+    page_count = serializers.SerializerMethodField()
+
+    def get_page_count(self, obj):
+        annotated = getattr(obj, 'live_page_count', None)
+        return annotated if annotated is not None else obj.page_count
+
+
+class DomainListSerializer(_LivePageCountMixin):
     class Meta:
         model = Domain
         fields = [
@@ -18,7 +28,7 @@ class DomainListSerializer(serializers.ModelSerializer):
         ]
 
 
-class DomainDetailSerializer(serializers.ModelSerializer):
+class DomainDetailSerializer(_LivePageCountMixin):
     class Meta:
         model = Domain
         fields = [
@@ -30,8 +40,6 @@ class DomainDetailSerializer(serializers.ModelSerializer):
 
 
 class PageListSerializer(serializers.ModelSerializer):
-    # Bug 1 (N+1): rendering outbound links here forces a per-row query when no
-    # prefetch is applied on the viewset queryset.
     links = PageLinkSerializer(many=True, read_only=True)
     host = serializers.CharField(source='domain.host', read_only=True)
 

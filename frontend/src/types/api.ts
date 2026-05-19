@@ -48,22 +48,27 @@ export interface PageDetail extends PageSummary {
   seo_fetched_at: string | null;
 }
 
+export type RefreshStatus = 'fresh' | 'refreshing' | 'loading';
+
 export interface DomainInsights {
   domain: string;
   authority_score: number | null;
   fetched_at: string | null;
+  status: RefreshStatus;
 }
 
 export interface DomainBacklinks {
   domain: string;
   backlink_count: number | null;
   fetched_at: string | null;
+  status: RefreshStatus;
 }
 
 export interface PageSeoScore {
   page: string;
   seo_score: number | null;
   fetched_at: string | null;
+  status: RefreshStatus;
 }
 
 export interface ExportJob {

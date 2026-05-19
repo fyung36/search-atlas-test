@@ -1,34 +1,38 @@
+import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
 import useSWR from 'swr';
 import Layout from '@/components/Layout';
-import { apiFetch } from '@/lib/api';
+import { Skeleton } from '@/components/Skeleton';
+import { RefreshingPill } from '@/components/RefreshingPill';
+import { useEnrichment } from '@/hooks/useEnrichment';
 import type { PageDetail, PageSeoScore } from '@/types/api';
 
 export default function PageDetailView() {
   const router = useRouter();
   const { id } = router.query;
-  const key = typeof id === 'string' ? `/api/pages/${id}/` : null;
-  const { data: page } = useSWR<PageDetail>(key);
+  const detailKey = typeof id === 'string' ? `/api/pages/${id}/` : null;
+  const seoKey = typeof id === 'string' ? `/api/pages/${id}/seo-score/` : null;
 
-  const [seoScore, setSeoScore] = useState<PageSeoScore | null>(null);
-  const [seoLoading, setSeoLoading] = useState(false);
-  const [seoError, setSeoError] = useState<string | null>(null);
+  const { data: page } = useSWR<PageDetail>(detailKey);
+  const { data: seo, error: seoError, timedOut: seoTimedOut, retry: retrySeo } =
+    useEnrichment<PageSeoScore>(seoKey);
 
-  useEffect(() => {
-    if (typeof id !== 'string') return;
-    setSeoLoading(true);
-    setSeoError(null);
-    apiFetch<PageSeoScore>(`/api/pages/${id}/seo-score/`)
-      .then(setSeoScore)
-      .catch((e) => setSeoError(e.message))
-      .finally(() => setSeoLoading(false));
-  }, [id]);
+  const hasSeo = seo?.seo_score != null;
+  const isRefreshing = seo?.status === 'refreshing';
 
   return (
     <Layout>
+      <Link
+        href="/pages"
+        className="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 mb-4"
+      >
+        <span className="mr-1">←</span> Back to Pages
+      </Link>
       {!page ? (
-        <div className="text-gray-500">Loading…</div>
+        <div className="space-y-3">
+          <Skeleton className="h-8 w-96" />
+          <Skeleton className="h-4 w-64" />
+        </div>
       ) : (
         <div className="space-y-6">
           <div>
@@ -40,15 +44,37 @@ export default function PageDetailView() {
           </div>
 
           <section className="bg-white rounded-md shadow-sm border border-gray-200 p-6">
-            <h3 className="text-lg font-semibold mb-3">SEO Score</h3>
-            {seoLoading && <div className="text-gray-500">Loading…</div>}
-            {seoError && <div className="text-red-600">{seoError}</div>}
-            {seoScore && (
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-lg font-semibold">SEO Score</h3>
+              {isRefreshing && <RefreshingPill />}
+            </div>
+
+            {seoError ? (
+              <div className="text-red-600 text-sm">{seoError.message}</div>
+            ) : seoTimedOut && !hasSeo ? (
+              <div className="text-sm text-gray-600">
+                We couldn't fetch the SEO score yet.{' '}
+                <button
+                  type="button"
+                  onClick={retrySeo}
+                  className="text-blue-600 hover:underline"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : !hasSeo ? (
               <div>
-                <div className="text-4xl font-semibold">{seoScore.seo_score ?? '—'}</div>
+                <Skeleton className="h-12 w-24 mb-2" />
+                <Skeleton className="h-3 w-40 mb-1" />
+                <Skeleton className="h-3 w-32" />
+              </div>
+            ) : (
+              <div>
+                <div className="text-4xl font-semibold">{seo!.seo_score}</div>
                 <div className="text-xs text-gray-500 mt-1">out of 100</div>
                 <div className="text-xs text-gray-400 mt-2">
-                  Last updated: {seoScore.fetched_at ? new Date(seoScore.fetched_at).toLocaleString() : '—'}
+                  Last updated:{' '}
+                  {seo!.fetched_at ? new Date(seo!.fetched_at).toLocaleString() : '—'}
                 </div>
               </div>
             )}
